@@ -1,0 +1,72 @@
+# docker-compose.yml - WordPress + Zabbix
+# Lancement : docker compose up -d
+
+services:
+
+  # ---------- WordPress ----------
+
+  # Base de données de WordPress
+  wp-db:
+    image: mariadb:11
+    restart: unless-stopped          # redémarre avec la VM
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: "Sio%2026"
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - wp_db:/var/lib/mysql         # données hors du conteneur
+
+  # Site WordPress
+  wordpress:
+    image: wordpress:latest
+    restart: unless-stopped
+    ports:
+      - "8080:80"                    # port VM 8080 -> port 80 du conteneur
+    environment:
+      WORDPRESS_DB_HOST: wp-db       # nom du service de la base
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: "Sio%2026"
+
+  # ---------- Zabbix ----------
+
+  # Base de données de Zabbix
+  zbx-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "Sio%2026"
+    volumes:
+      - zbx_db:/var/lib/postgresql/data
+
+  # Serveur Zabbix (collecte les données de supervision)
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0-latest
+    restart: unless-stopped
+    environment:
+      DB_SERVER_HOST: zbx-db
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "Sio%2026"
+
+  # Interface web de Zabbix
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest
+    restart: unless-stopped
+    ports:
+      - "8081:8080"                  # port VM 8081 -> port 8080 du conteneur
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: zbx-db
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "Sio%2026"
+      PHP_TZ: Europe/Paris           # fuseau horaire de l'interface
+
+# Volumes et leurs noms (stockage persistant des bases)
+volumes:
+  wp_db:
+  zbx_db:
